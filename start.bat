@@ -1,33 +1,35 @@
 @echo off
-chcp 65001 >nul
-title 未成年人信息管理系统 - UIMS
+title UIMS - 未成年人信息管理系统
+
 echo.
-echo ========================================
+echo  ==========================================
 echo    梧州市龙圩区未成年人信息管理系统
-echo ========================================
+echo  ==========================================
 echo.
 
-:: 启动 MySQL
-echo [1/3] 正在启动 MySQL...
-net start MySQL80 2>nul || (
-    echo    MySQL 服务启动中，请稍候...
-    start "" "C:\xampp\mysql_start.bat"
-    timeout /t 3 /nobreak >nul
-)
+echo  [1] 启动 MySQL...
+start /min "" "C:\xampp\xampp_start.exe"
+timeout /t 5 /nobreak >nul
+echo       MySQL 已启动.
 
-:: 启动 Flask 应用
-echo [2/3] 正在启动系统服务...
-cd /d "%~dp0"
-start "UIMS-Server" python app.py
-timeout /t 3 /nobreak >nul
+echo.
+echo  [2] 启动系统服务...
+cd /d E:\AI\test4
+start "UIMS-Server" "E:\Python\python.exe" app.py
+timeout /t 5 /nobreak >nul
+echo       系统服务已启动.
 
-:: 打开浏览器
-echo [3/3] 正在打开浏览器...
+echo.
+echo  [3] 打开浏览器...
 start http://localhost:5000
 
 echo.
-echo 系统已启动！浏览器将自动打开。
-echo 关闭此窗口不会停止系统服务。
-echo 如需停止服务，请运行 stop.bat
+echo  ==========================================
+echo   系统已启动成功！
+echo   浏览器将自动打开 http://localhost:5000
+echo   管理员账号: admin / Admin123
+echo   关闭此窗口不影响系统运行.
+echo   停止系统请运行: stop.bat
+echo  ==========================================
 echo.
 pause
