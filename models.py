@@ -56,6 +56,7 @@ class Minor(db.Model):
     prev_school = db.Column(db.String(200))
     personal_history = db.Column(db.Text)
     health_status = db.Column(db.Text)
+    township = db.Column(db.String(20), index=True)  # 所属乡镇
     photo_url = db.Column(db.String(255))
     guardian_name = db.Column(db.String(50), nullable=False, index=True)
     guardian_relation = db.Column(db.String(20), nullable=False)
@@ -91,6 +92,7 @@ class Minor(db.Model):
             'personal_history': self.personal_history or '',
             'health_status': self.health_status or '',
             'photo_url': self.photo_url or '',
+            'township': self.township or '',
             'guardian_name': self.guardian_name,
             'guardian_relation': self.guardian_relation,
             'guardian_mobile': mask_mobile(self.guardian_mobile) if mask and self.guardian_mobile else self.guardian_mobile,

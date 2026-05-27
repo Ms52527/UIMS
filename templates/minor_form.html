@@ -51,13 +51,25 @@
                         <input v-model="form.mobile" placeholder="11位手机号" maxlength="11">
                     </div>
                     <div class="form-group">
+                        <label>所属乡镇 *</label>
+                        <select v-model="form.township">
+                            <option value="">请选择乡镇</option>
+                            <option value="龙圩镇">龙圩镇</option>
+                            <option value="大坡镇">大坡镇</option>
+                            <option value="广平镇">广平镇</option>
+                            <option value="新地镇">新地镇</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
                         <label>原来学校</label>
                         <input v-model="form.prev_school" placeholder="请输入原来学校">
                     </div>
-                </div>
-                <div class="form-group">
-                    <label>家庭住址</label>
-                    <input v-model="form.address" placeholder="请输入家庭住址">
+                    <div class="form-group">
+                        <label>家庭住址</label>
+                        <input v-model="form.address" placeholder="请输入家庭住址">
+                    </div>
                 </div>
                 <div class="form-row">
                     <div class="form-group">
@@ -133,6 +145,7 @@ createApp({
             form: {
                 name: '', id_card: '', gender: '', birth_date: '', mobile: '',
                 address: '', prev_school: '', personal_history: '', health_status: '',
+                township: '',
                 guardian_name: '', guardian_relation: '', guardian_mobile: '',
                 guardian_id_card: '', guardian_occupation: ''
             },
@@ -143,10 +156,16 @@ createApp({
     },
     mounted() {
         const path = window.location.pathname;
+        const params = new URLSearchParams(window.location.search);
         if (path.includes('/minor/edit/')) {
             this.isEdit = true;
             this.editId = path.split('/').pop();
             this.loadDetail();
+        } else {
+            // 从URL读取乡镇参数
+            if (params.get('township')) {
+                this.form.township = params.get('township');
+            }
         }
     },
     methods: {

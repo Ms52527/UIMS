@@ -371,6 +371,12 @@ def api_dashboard_statistics():
     ).filter_by(status=1).group_by(Minor.guardian_relation).all()
     guardian_data = {r: c for r, c in guardian_stats}
 
+    # 各乡镇统计
+    township_stats = db.session.query(
+        Minor.township, func.count(Minor.id)
+    ).filter_by(status=1).group_by(Minor.township).all()
+    township_data = {t or '未分配': c for t, c in township_stats}
+
     return jsonify({
         'code': 200,
         'data': {
@@ -379,9 +385,44 @@ def api_dashboard_statistics():
             'month_new': month_new,
             'gender': gender_data,
             'age_groups': age_groups,
-            'guardian': guardian_data
+            'guardian': guardian_data,
+            'townships': township_data
         }
     })
+
+
+@app.route('/api/dashboard/township_stats', methods=['GET'])
+@jwt_required()
+def api_township_statistics():
+    """各乡镇详细统计"""
+    township_names = ['龙圩镇', '大坡镇', '广平镇', '新地镇']
+    result = {}
+    for name in township_names:
+        q = Minor.query.filter_by(status=1, township=name)
+        total = q.count()
+        gender = db.session.query(
+            Minor.gender, func.count(Minor.id)
+        ).filter_by(status=1, township=name).group_by(Minor.gender).all()
+        male = sum(c for g, c in gender if g == 1)
+        female = sum(c for g, c in gender if g == 2)
+        age_groups = {'0-6': 0, '7-12': 0, '13-18': 0}
+        now = datetime.now()
+        for (bd,) in q.with_entities(Minor.birth_date).all():
+            if bd:
+                age = now.year - bd.year - ((now.month, now.day) < (bd.month, bd.day))
+                if age <= 6:
+                    age_groups['0-6'] += 1
+                elif age <= 12:
+                    age_groups['7-12'] += 1
+                else:
+                    age_groups['13-18'] += 1
+        result[name] = {
+            'total': total,
+            'male': male,
+            'female': female,
+            'age_groups': age_groups
+        }
+    return jsonify({'code': 200, 'data': result})
 
 
 # ============ 未成年人信息CRUD API ============
@@ -393,8 +434,12 @@ def api_get_minors():
     per_page = request.args.get('per_page', 15, type=int)
     search = request.args.get('search', '').strip()
     search_type = request.args.get('search_type', 'name')
+    township = request.args.get('township', '').strip()
 
     query = Minor.query.filter_by(status=1)
+
+    if township:
+        query = query.filter_by(township=township)
 
     if search:
         if search_type == 'name':
@@ -492,6 +537,7 @@ def api_create_minor():
         prev_school=data.get('prev_school', '').strip(),
         personal_history=data.get('personal_history', '').strip(),
         health_status=data.get('health_status', '').strip(),
+        township=data.get('township', '').strip(),
         photo_url=photo_url,
         guardian_name=guardian_name,
         guardian_relation=guardian_relation,
@@ -537,6 +583,8 @@ def api_update_minor(minor_id):
         minor.personal_history = data['personal_history'].strip()
     if 'health_status' in data:
         minor.health_status = data['health_status'].strip()
+    if 'township' in data:
+        minor.township = data['township'].strip()
     if 'guardian_name' in data:
         minor.guardian_name = data['guardian_name'].strip()
     if 'guardian_relation' in data:

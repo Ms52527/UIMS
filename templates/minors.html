@@ -15,13 +15,26 @@
     </div>
     <div class="main">
         <div class="header">
-            <span style="font-size:16px; font-weight:500;">档案管理</span>
+            <span style="font-size:16px; font-weight:500;">
+                档案管理
+                <span v-if="township" style="font-size:13px; color:#1890ff; font-weight:normal;">
+                    / {{ '{{ township }}' }}
+                    <a href="/minors" style="color:#999; margin-left:8px; font-size:12px;">清除筛选</a>
+                </span>
+            </span>
             <span>{{ '{{ user.username }}' }}</span>
         </div>
         <div class="content">
             <div class="card">
                 <div class="search-bar">
-                    <input v-model="search" placeholder="输入搜索关键词" style="width:240px;" @keyup.enter="loadData(1)">
+                    <select v-model="township" @change="loadData(1)" style="width:130px;">
+                        <option value="">全部乡镇</option>
+                        <option value="龙圩镇">龙圩镇</option>
+                        <option value="大坡镇">大坡镇</option>
+                        <option value="广平镇">广平镇</option>
+                        <option value="新地镇">新地镇</option>
+                    </select>
+                    <input v-model="search" placeholder="输入搜索关键词" style="width:200px;" @keyup.enter="loadData(1)">
                     <select v-model="searchType">
                         <option value="name">按姓名</option>
                         <option value="id_card">按身份证号</option>
@@ -29,7 +42,11 @@
                         <option value="archive_no">按档案编号</option>
                     </select>
                     <button class="btn btn-primary" @click="loadData(1)">搜索</button>
-                    <a href="/minor/add" class="btn btn-success" v-if="user.role!=='viewer'">+ 新增档案</a>
+                    <a :href="'/minor/add' + (township ? '?township=' + encodeURIComponent(township) : '')"
+                       class="btn btn-success" v-if="user.role!=='viewer'">+ 新增档案</a>
+                </div>
+                <div v-if="total > 0" style="margin-bottom:12px; font-size:13px; color:#666;">
+                    共 {{ '{{ total }}' }} 条记录
                 </div>
                 <table>
                     <thead>
@@ -37,6 +54,7 @@
                             <th>头像</th>
                             <th>姓名</th>
                             <th>性别</th>
+                            <th>乡镇</th>
                             <th>身份证号</th>
                             <th>档案编号</th>
                             <th>监护人</th>
@@ -53,6 +71,12 @@
                             </td>
                             <td>{{ '{{ item.name }}' }}</td>
                             <td>{{ '{{ item.gender_name }}' }}</td>
+                            <td>
+                                <span style="padding:2px 8px; border-radius:4px; font-size:12px;"
+                                      :style="{background: colorMap[item.township]||'#f0f0f0', color: item.township?'white':'#999'}">
+                                    {{ '{{ item.township || "未分配" }}' }}
+                                </span>
+                            </td>
                             <td>{{ '{{ item.id_card }}' }}</td>
                             <td>{{ '{{ item.archive_no }}' }}</td>
                             <td>{{ '{{ item.guardian_name }}' }} ({{ '{{ item.guardian_relation }}' }})</td>
@@ -82,10 +106,13 @@
 const { createApp } = Vue;
 createApp({
     data() {
+        const params = new URLSearchParams(window.location.search);
         return {
             user: JSON.parse(localStorage.getItem('user') || '{}'),
             list: [], search: '', searchType: 'name',
-            page: 1, per_page: 15, total: 0, pages: 0
+            township: params.get('township') || '',
+            page: 1, per_page: 15, total: 0, pages: 0,
+            colorMap: { '龙圩镇':'#1890ff', '大坡镇':'#52c41a', '广平镇':'#722ed1', '新地镇':'#fa8c16' }
         };
     },
     computed: {
@@ -101,7 +128,7 @@ createApp({
             this.page = p || 1;
             try {
                 const res = await axiosInstance.get('/api/minors', {
-                    params: { page: this.page, per_page: this.per_page, search: this.search, search_type: this.searchType }
+                    params: { page: this.page, per_page: this.per_page, search: this.search, search_type: this.searchType, township: this.township }
                 });
                 this.list = res.data.data.list;
                 this.total = res.data.data.total;
