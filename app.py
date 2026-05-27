@@ -608,6 +608,8 @@ def api_update_minor(minor_id):
             filepath = os.path.join(Config.UPLOAD_FOLDER, filename)
             file.save(filepath)
             minor.photo_url = f'/uploads/{filename}'
+    elif 'photo_url' in data:
+        minor.photo_url = data['photo_url']
 
     minor.update_time = datetime.utcnow()
     user = User.query.get(int(get_jwt_identity()))
@@ -678,6 +680,13 @@ def api_get_logs():
 def uploaded_file(filename):
     from flask import send_from_directory
     return send_from_directory(Config.UPLOAD_FOLDER, filename)
+
+
+@app.route('/pic/<filename>')
+def pic_file(filename):
+    from flask import send_from_directory
+    pic_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'PIC')
+    return send_from_directory(pic_dir, filename)
 
 
 # ============ 初始化 ============
