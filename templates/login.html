@@ -1,23 +1,61 @@
 {% extends "base.html" %}
-{% block title %}登录{% endblock %}
+{% block title %}登录 - UIMS{% endblock %}
 {% block content %}
 <div class="auth-page">
     <div class="card">
-        <h2 style="margin-bottom: 20px; text-align: center;">用户登录</h2>
-        <form method="post">
-            <div class="form-group">
-                <label>用户名</label>
-                <input type="text" name="username" required placeholder="请输入用户名">
-            </div>
-            <div class="form-group">
-                <label>密码</label>
-                <input type="password" name="password" required placeholder="请输入密码">
-            </div>
-            <button type="submit" class="btn btn-primary" style="width:100%;">登录</button>
-        </form>
-        <p style="text-align:center; margin-top:16px; color:#666;">
-            没有账号？<a href="{{ url_for('register') }}" style="color:#1890ff;">去注册</a>
+        <h2 style="text-align:center; margin-bottom:24px; color:#1890ff;">未成年人信息管理系统</h2>
+        <div class="form-group">
+            <label>用户名</label>
+            <input v-model="form.username" placeholder="请输入用户名" @keyup.enter="login">
+        </div>
+        <div class="form-group">
+            <label>密码</label>
+            <input type="password" v-model="form.password" placeholder="请输入密码" @keyup.enter="login">
+        </div>
+        <div v-if="error" style="color:#ff4d4f; margin-bottom:12px; font-size:14px;">{{ '{{ error }}' }}</div>
+        <button class="btn btn-primary" style="width:100%; padding:10px;" @click="login" :disabled="loading">
+            {{ '{{ loading ? "登录中..." : "登录" }}' }}
+        </button>
+        <p style="text-align:center; margin-top:16px; color:#666; font-size:14px;">
+            没有账号？<a href="/register" style="color:#1890ff;">去注册</a>
+        </p>
+        <p style="text-align:center; margin-top:8px; color:#999; font-size:12px;">
+            默认管理员: admin / Admin123
         </p>
     </div>
 </div>
+{% endblock %}
+{% block scripts %}
+<script>
+const { createApp } = Vue;
+createApp({
+    data() {
+        return {
+            form: { username: '', password: '' },
+            error: '',
+            loading: false
+        };
+    },
+    methods: {
+        async login() {
+            if (!this.form.username || !this.form.password) {
+                this.error = '请输入用户名和密码';
+                return;
+            }
+            this.loading = true;
+            this.error = '';
+            try {
+                const res = await axios.post('/api/auth/login', this.form);
+                localStorage.setItem('access_token', res.data.data.access_token);
+                localStorage.setItem('refresh_token', res.data.data.refresh_token);
+                localStorage.setItem('user', JSON.stringify(res.data.data.user));
+                window.location.href = '/';
+            } catch (e) {
+                this.error = e.response?.data?.msg || '登录失败';
+            }
+            this.loading = false;
+        }
+    }
+}).mount('#app');
+</script>
 {% endblock %}

@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block title %}用户管理 - UIMS{% endblock %}
+{% block content %}
+<div class="layout">
+    <div class="sidebar">
+        <div class="logo">UIMS 信息管理</div>
+        <div class="menu">
+            <a href="/">驾驶舱</a>
+            <a href="/minors">档案管理</a>
+            <a href="/users" class="active" v-if="user.role==='super_admin'">用户管理</a>
+            <a href="/profile">个人中心</a>
+            <a href="/logs">操作日志</a>
+            <a href="javascript:void(0)" @click="logout">退出登录</a>
+        </div>
+    </div>
+    <div class="main">
+        <div class="header">
+            <span style="font-size:16px; font-weight:500;">用户管理</span>
+            <span>{{ '{{ user.username }}' }}</span>
+        </div>
+        <div class="content">
+            <div class="card">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>用户名</th>
+                            <th>邮箱</th>
+                            <th>角色</th>
+                            <th>状态</th>
+                            <th>最后登录</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="u in users" :key="u.id">
+                            <td>{{ '{{ u.id }}' }}</td>
+                            <td>{{ '{{ u.username }}' }}</td>
+                            <td>{{ '{{ u.email }}' }}</td>
+                            <td>
+                                <select v-model="u.role" @change="changeRole(u.id, u.role)" style="padding:4px 8px; border:1px solid #d9d9d9; border-radius:4px;">
+                                    <option value="super_admin">超级管理员</option>
+                                    <option value="admin">业务管理员</option>
+                                    <option value="viewer">仅查询用户</option>
+                                </select>
+                            </td>
+                            <td>
+                                <span class="tag" :class="u.status===1?'tag-green':'tag-red'">{{ '{{ u.status===1?"正常":"禁用" }}' }}</span>
+                            </td>
+                            <td>{{ '{{ u.last_login || "从未登录" }}' }}</td>
+                            <td>
+                                <button class="btn btn-sm" :class="u.status===1?'btn-danger':'btn-success'"
+                                    @click="toggleStatus(u.id)" v-if="u.id!==user.id">
+                                    {{ '{{ u.status===1?"禁用":"启用" }}' }}
+                                </button>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const { createApp } = Vue;
+createApp({
+    data() {
+        return {
+            user: JSON.parse(localStorage.getItem('user') || '{}'),
+            users: []
+        };
+    },
+    mounted() { this.loadUsers(); },
+    methods: {
+        async loadUsers() {
+            try {
+                const res = await axiosInstance.get('/api/users');
+                this.users = res.data.data;
+            } catch (e) { console.error(e); }
+        },
+        async changeRole(userId, role) {
+            if (!confirm('确定要修改该用户的角色吗？')) { this.loadUsers(); return; }
+            try {
+                await axiosInstance.put('/api/users/' + userId + '/role', { role });
+                alert('角色更新成功');
+            } catch (e) { alert(e.response?.data?.msg || '更新失败'); this.loadUsers(); }
+        },
+        async toggleStatus(userId) {
+            try {
+                await axiosInstance.put('/api/users/' + userId + '/status');
+                this.loadUsers();
+            } catch (e) { alert(e.response?.data?.msg || '操作失败'); }
+        },
+        async logout() {
+            try { await axiosInstance.post('/api/auth/logout'); } catch(e) {}
+            localStorage.removeItem('access_token'); localStorage.removeItem('user');
+            window.location.href = '/login';
+        }
+    }
+}).mount('#app');
+</script>
+{% endblock %}

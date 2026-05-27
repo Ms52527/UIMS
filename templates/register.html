@@ -1,27 +1,63 @@
 {% extends "base.html" %}
-{% block title %}注册{% endblock %}
+{% block title %}注册 - UIMS{% endblock %}
 {% block content %}
 <div class="auth-page">
     <div class="card">
-        <h2 style="margin-bottom: 20px; text-align: center;">用户注册</h2>
-        <form method="post">
-            <div class="form-group">
-                <label>用户名</label>
-                <input type="text" name="username" required placeholder="请输入用户名">
-            </div>
-            <div class="form-group">
-                <label>邮箱</label>
-                <input type="email" name="email" required placeholder="请输入邮箱">
-            </div>
-            <div class="form-group">
-                <label>密码</label>
-                <input type="password" name="password" required placeholder="请输入密码">
-            </div>
-            <button type="submit" class="btn btn-primary" style="width:100%;">注册</button>
-        </form>
-        <p style="text-align:center; margin-top:16px; color:#666;">
-            已有账号？<a href="{{ url_for('login') }}" style="color:#1890ff;">去登录</a>
+        <h2 style="text-align:center; margin-bottom:24px; color:#1890ff;">用户注册</h2>
+        <div class="form-group">
+            <label>用户名</label>
+            <input v-model="form.username" placeholder="请输入用户名">
+        </div>
+        <div class="form-group">
+            <label>邮箱</label>
+            <input type="email" v-model="form.email" placeholder="请输入邮箱">
+        </div>
+        <div class="form-group">
+            <label>密码（≥8位，包含字母和数字）</label>
+            <input type="password" v-model="form.password" placeholder="请输入密码">
+        </div>
+        <div v-if="error" style="color:#ff4d4f; margin-bottom:12px; font-size:14px;">{{ '{{ error }}' }}</div>
+        <div v-if="success" style="color:#52c41a; margin-bottom:12px; font-size:14px;">{{ '{{ success }}' }}</div>
+        <button class="btn btn-primary" style="width:100%; padding:10px;" @click="register" :disabled="loading">
+            {{ '{{ loading ? "注册中..." : "注册" }}' }}
+        </button>
+        <p style="text-align:center; margin-top:16px; color:#666; font-size:14px;">
+            已有账号？<a href="/login" style="color:#1890ff;">去登录</a>
         </p>
     </div>
 </div>
+{% endblock %}
+{% block scripts %}
+<script>
+const { createApp } = Vue;
+createApp({
+    data() {
+        return {
+            form: { username: '', email: '', password: '' },
+            error: '',
+            success: '',
+            loading: false
+        };
+    },
+    methods: {
+        async register() {
+            if (!this.form.username || !this.form.email || !this.form.password) {
+                this.error = '所有字段都是必填的';
+                return;
+            }
+            this.loading = true;
+            this.error = '';
+            this.success = '';
+            try {
+                const res = await axios.post('/api/auth/register', this.form);
+                this.success = '注册成功，即将跳转到登录页...';
+                setTimeout(() => window.location.href = '/login', 1500);
+            } catch (e) {
+                this.error = e.response?.data?.msg || '注册失败';
+            }
+            this.loading = false;
+        }
+    }
+}).mount('#app');
+</script>
 {% endblock %}

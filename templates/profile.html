@@ -1,16 +1,99 @@
 {% extends "base.html" %}
-{% block title %}用户详情{% endblock %}
+{% block title %}个人中心 - UIMS{% endblock %}
 {% block content %}
-<div class="card">
-    <h2 style="margin-bottom: 20px;">用户详情</h2>
-    <table>
-        <tr><th style="width:120px;">ID</th><td>{{ user.id }}</td></tr>
-        <tr><th>用户名</th><td>{{ user.username }}</td></tr>
-        <tr><th>邮箱</th><td>{{ user.email }}</td></tr>
-        <tr><th>注册时间</th><td>{{ user.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</td></tr>
-    </table>
-    <div style="margin-top: 16px;">
-        <a href="{{ url_for('index') }}" class="btn btn-primary">返回列表</a>
+<div class="layout">
+    <div class="sidebar">
+        <div class="logo">UIMS 信息管理</div>
+        <div class="menu">
+            <a href="/">驾驶舱</a>
+            <a href="/minors">档案管理</a>
+            <a href="/users" v-if="user.role==='super_admin'">用户管理</a>
+            <a href="/profile" class="active">个人中心</a>
+            <a href="/logs">操作日志</a>
+            <a href="javascript:void(0)" @click="logout">退出登录</a>
+        </div>
+    </div>
+    <div class="main">
+        <div class="header">
+            <span style="font-size:16px; font-weight:500;">个人中心</span>
+            <span>{{ '{{ user.username }}' }}</span>
+        </div>
+        <div class="content">
+            <div class="card" style="max-width:600px;">
+                <h3 style="margin-bottom:16px;">修改个人信息</h3>
+                <div class="form-group">
+                    <label>用户名</label>
+                    <input v-model="form.username">
+                </div>
+                <div class="form-group">
+                    <label>邮箱</label>
+                    <input type="email" v-model="form.email">
+                </div>
+                <div v-if="infoMsg" style="color:#52c41a; margin-bottom:12px;">{{ '{{ infoMsg }}' }}</div>
+                <button class="btn btn-primary" @click="updateInfo">保存信息</button>
+            </div>
+            <div class="card" style="max-width:600px;">
+                <h3 style="margin-bottom:16px;">修改密码</h3>
+                <div class="form-group">
+                    <label>旧密码</label>
+                    <input type="password" v-model="pwdForm.old_password">
+                </div>
+                <div class="form-group">
+                    <label>新密码（≥8位，包含字母和数字）</label>
+                    <input type="password" v-model="pwdForm.new_password">
+                </div>
+                <div v-if="pwdMsg" :style="{color: pwdMsgColor, marginBottom:'12px'}">{{ '{{ pwdMsg }}' }}</div>
+                <button class="btn btn-primary" @click="changePassword">修改密码</button>
+            </div>
+        </div>
     </div>
 </div>
+{% endblock %}
+{% block scripts %}
+<script>
+const { createApp } = Vue;
+createApp({
+    data() {
+        return {
+            user: JSON.parse(localStorage.getItem('user') || '{}'),
+            form: { username: '', email: '' },
+            pwdForm: { old_password: '', new_password: '' },
+            infoMsg: '', pwdMsg: '', pwdMsgColor: '#52c41a'
+        };
+    },
+    mounted() {
+        this.form.username = this.user.username;
+        this.form.email = this.user.email;
+    },
+    methods: {
+        async updateInfo() {
+            try {
+                const res = await axiosInstance.put('/api/profile', this.form);
+                this.infoMsg = '信息更新成功';
+                this.user = res.data.data;
+                localStorage.setItem('user', JSON.stringify(this.user));
+            } catch (e) { this.infoMsg = e.response?.data?.msg || '更新失败'; }
+        },
+        async changePassword() {
+            try {
+                await axiosInstance.put('/api/profile/password', this.pwdForm);
+                this.pwdMsg = '密码修改成功，请重新登录';
+                this.pwdMsgColor = '#52c41a';
+                setTimeout(() => {
+                    localStorage.removeItem('access_token'); localStorage.removeItem('user');
+                    window.location.href = '/login';
+                }, 1500);
+            } catch (e) {
+                this.pwdMsg = e.response?.data?.msg || '修改失败';
+                this.pwdMsgColor = '#ff4d4f';
+            }
+        },
+        async logout() {
+            try { await axiosInstance.post('/api/auth/logout'); } catch(e) {}
+            localStorage.removeItem('access_token'); localStorage.removeItem('user');
+            window.location.href = '/login';
+        }
+    }
+}).mount('#app');
+</script>
 {% endblock %}

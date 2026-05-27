@@ -1,0 +1,205 @@
+{% extends "base.html" %}
+{% block title %}档案表单 - UIMS{% endblock %}
+{% block content %}
+<div class="layout">
+    <div class="sidebar">
+        <div class="logo">UIMS 信息管理</div>
+        <div class="menu">
+            <a href="/">驾驶舱</a>
+            <a href="/minors" class="active">档案管理</a>
+            <a href="/users" v-if="user.role==='super_admin'">用户管理</a>
+            <a href="/profile">个人中心</a>
+            <a href="/logs">操作日志</a>
+            <a href="javascript:void(0)" @click="logout">退出登录</a>
+        </div>
+    </div>
+    <div class="main">
+        <div class="header">
+            <span style="font-size:16px; font-weight:500;">{{ '{{ isEdit ? "编辑档案" : "新增档案" }}' }}</span>
+            <a href="/minors" style="color:#1890ff; text-decoration:none;">返回列表</a>
+        </div>
+        <div class="content">
+            <div class="card">
+                <h3 style="margin-bottom:16px; padding-bottom:8px; border-bottom:2px solid #1890ff;">基本信息</h3>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>姓名 *</label>
+                        <input v-model="form.name" placeholder="请输入姓名">
+                    </div>
+                    <div class="form-group">
+                        <label>身份证号 *</label>
+                        <input v-model="form.id_card" placeholder="请输入18位身份证号" maxlength="18" :disabled="isEdit">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>性别 *</label>
+                        <select v-model="form.gender">
+                            <option value="">请选择</option>
+                            <option value="1">男</option>
+                            <option value="2">女</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>出生日期</label>
+                        <input type="date" v-model="form.birth_date">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>手机号码</label>
+                        <input v-model="form.mobile" placeholder="11位手机号" maxlength="11">
+                    </div>
+                    <div class="form-group">
+                        <label>原来学校</label>
+                        <input v-model="form.prev_school" placeholder="请输入原来学校">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>家庭住址</label>
+                    <input v-model="form.address" placeholder="请输入家庭住址">
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>个人经历</label>
+                        <textarea v-model="form.personal_history" placeholder="请输入个人经历"></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label>健康状况</label>
+                        <textarea v-model="form.health_status" placeholder="请输入健康状况"></textarea>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>大头照（jpg/png，≤5MB）</label>
+                    <input type="file" @change="onPhotoChange" accept=".jpg,.jpeg,.png">
+                </div>
+
+                <h3 style="margin:24px 0 16px; padding-bottom:8px; border-bottom:2px solid #52c41a;">监护人信息</h3>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>监护人姓名 *</label>
+                        <input v-model="form.guardian_name" placeholder="请输入监护人姓名">
+                    </div>
+                    <div class="form-group">
+                        <label>关系 *</label>
+                        <select v-model="form.guardian_relation">
+                            <option value="">请选择</option>
+                            <option value="父亲">父亲</option>
+                            <option value="母亲">母亲</option>
+                            <option value="祖父">祖父</option>
+                            <option value="祖母">祖母</option>
+                            <option value="外祖父">外祖父</option>
+                            <option value="外祖母">外祖母</option>
+                            <option value="其他">其他</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>监护人手机号 *</label>
+                        <input v-model="form.guardian_mobile" placeholder="11位手机号" maxlength="11">
+                    </div>
+                    <div class="form-group">
+                        <label>监护人身份证号</label>
+                        <input v-model="form.guardian_id_card" placeholder="18位身份证号" maxlength="18">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>监护人职业</label>
+                    <input v-model="form.guardian_occupation" placeholder="请输入监护人职业">
+                </div>
+
+                <div v-if="error" style="color:#ff4d4f; margin-bottom:12px;">{{ '{{ error }}' }}</div>
+                <div style="margin-top:16px;">
+                    <button class="btn btn-primary" @click="submit" :disabled="loading" style="padding:10px 32px;">
+                        {{ '{{ loading ? "提交中..." : "提交" }}' }}
+                    </button>
+                    <a href="/minors" class="btn" style="background:#d9d9d9; color:#333; padding:10px 32px; margin-left:12px;">取消</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const { createApp } = Vue;
+createApp({
+    data() {
+        return {
+            user: JSON.parse(localStorage.getItem('user') || '{}'),
+            isEdit: false,
+            editId: null,
+            form: {
+                name: '', id_card: '', gender: '', birth_date: '', mobile: '',
+                address: '', prev_school: '', personal_history: '', health_status: '',
+                guardian_name: '', guardian_relation: '', guardian_mobile: '',
+                guardian_id_card: '', guardian_occupation: ''
+            },
+            photoFile: null,
+            error: '',
+            loading: false
+        };
+    },
+    mounted() {
+        const path = window.location.pathname;
+        if (path.includes('/minor/edit/')) {
+            this.isEdit = true;
+            this.editId = path.split('/').pop();
+            this.loadDetail();
+        }
+    },
+    methods: {
+        async loadDetail() {
+            try {
+                const res = await axiosInstance.get('/api/minors/' + this.editId);
+                const d = res.data.data;
+                for (let k in this.form) {
+                    if (d[k] !== undefined) this.form[k] = d[k] || '';
+                }
+                this.form.gender = String(d.gender);
+            } catch (e) { alert('加载失败'); }
+        },
+        onPhotoChange(e) {
+            this.photoFile = e.target.files[0];
+        },
+        async submit() {
+            if (!this.form.name || !this.form.gender || !this.form.guardian_name || !this.form.guardian_relation || !this.form.guardian_mobile) {
+                this.error = '请填写所有必填字段（标*号）';
+                return;
+            }
+            if (!this.isEdit && !this.form.id_card) {
+                this.error = '请填写身份证号';
+                return;
+            }
+            this.loading = true;
+            this.error = '';
+            try {
+                const fd = new FormData();
+                for (let k in this.form) {
+                    if (this.form[k]) fd.append(k, this.form[k]);
+                }
+                if (this.photoFile) fd.append('photo', this.photoFile);
+
+                if (this.isEdit) {
+                    await axiosInstance.put('/api/minors/' + this.editId, fd);
+                    alert('修改成功');
+                } else {
+                    await axiosInstance.post('/api/minors', fd);
+                    alert('添加成功');
+                }
+                window.location.href = '/minors';
+            } catch (e) {
+                this.error = e.response?.data?.msg || '操作失败';
+            }
+            this.loading = false;
+        },
+        async logout() {
+            try { await axiosInstance.post('/api/auth/logout'); } catch(e) {}
+            localStorage.removeItem('access_token'); localStorage.removeItem('user');
+            window.location.href = '/login';
+        }
+    }
+}).mount('#app');
+</script>
+{% endblock %}

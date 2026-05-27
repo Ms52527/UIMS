@@ -1,3 +1,6 @@
 flask
 flask-sqlalchemy
+flask-jwt-extended
 pymysql
+bcrypt
+cryptography

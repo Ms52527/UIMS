@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}操作日志 - UIMS{% endblock %}
+{% block content %}
+<div class="layout">
+    <div class="sidebar">
+        <div class="logo">UIMS 信息管理</div>
+        <div class="menu">
+            <a href="/">驾驶舱</a>
+            <a href="/minors">档案管理</a>
+            <a href="/users" v-if="user.role==='super_admin'">用户管理</a>
+            <a href="/profile">个人中心</a>
+            <a href="/logs" class="active">操作日志</a>
+            <a href="javascript:void(0)" @click="logout">退出登录</a>
+        </div>
+    </div>
+    <div class="main">
+        <div class="header">
+            <span style="font-size:16px; font-weight:500;">操作日志</span>
+            <span>{{ '{{ user.username }}' }}</span>
+        </div>
+        <div class="content">
+            <div class="card">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>操作人</th>
+                            <th>操作类型</th>
+                            <th>操作对象</th>
+                            <th>详情</th>
+                            <th>IP地址</th>
+                            <th>时间</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="log in list" :key="log.id">
+                            <td>{{ '{{ log.id }}' }}</td>
+                            <td>{{ '{{ log.username }}' }}</td>
+                            <td><span class="tag tag-blue">{{ '{{ log.action }}' }}</span></td>
+                            <td>{{ '{{ log.target }}' }}</td>
+                            <td>{{ '{{ log.detail }}' }}</td>
+                            <td>{{ '{{ log.ip_address }}' }}</td>
+                            <td>{{ '{{ log.created_at }}' }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+                <div v-if="list.length===0" class="empty">暂无日志</div>
+                <div class="pagination" v-if="pages>1">
+                    <button :disabled="page<=1" @click="loadData(page-1)">上一页</button>
+                    <button v-for="p in pageRange" :key="p" :class="{active:p===page}" @click="loadData(p)">{{ '{{ p }}' }}</button>
+                    <button :disabled="page>=pages" @click="loadData(page+1)">下一页</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const { createApp } = Vue;
+createApp({
+    data() {
+        return {
+            user: JSON.parse(localStorage.getItem('user') || '{}'),
+            list: [], page: 1, total: 0, pages: 0
+        };
+    },
+    computed: {
+        pageRange() {
+            const arr = [];
+            for (let i = Math.max(1, this.page-2); i <= Math.min(this.pages, this.page+2); i++) arr.push(i);
+            return arr;
+        }
+    },
+    mounted() { this.loadData(1); },
+    methods: {
+        async loadData(p) {
+            this.page = p || 1;
+            try {
+                const res = await axiosInstance.get('/api/logs', { params: { page: this.page } });
+                this.list = res.data.data.list;
+                this.total = res.data.data.total;
+                this.pages = res.data.data.pages;
+            } catch (e) { console.error(e); }
+        },
+        async logout() {
+            try { await axiosInstance.post('/api/auth/logout'); } catch(e) {}
+            localStorage.removeItem('access_token'); localStorage.removeItem('user');
+            window.location.href = '/login';
+        }
+    }
+}).mount('#app');
+</script>
+{% endblock %}

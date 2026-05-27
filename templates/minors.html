@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% block title %}档案管理 - UIMS{% endblock %}
+{% block content %}
+<div class="layout">
+    <div class="sidebar">
+        <div class="logo">UIMS 信息管理</div>
+        <div class="menu">
+            <a href="/">驾驶舱</a>
+            <a href="/minors" class="active">档案管理</a>
+            <a href="/users" v-if="user.role==='super_admin'">用户管理</a>
+            <a href="/profile">个人中心</a>
+            <a href="/logs">操作日志</a>
+            <a href="javascript:void(0)" @click="logout">退出登录</a>
+        </div>
+    </div>
+    <div class="main">
+        <div class="header">
+            <span style="font-size:16px; font-weight:500;">档案管理</span>
+            <span>{{ '{{ user.username }}' }}</span>
+        </div>
+        <div class="content">
+            <div class="card">
+                <div class="search-bar">
+                    <input v-model="search" placeholder="输入搜索关键词" style="width:240px;" @keyup.enter="loadData(1)">
+                    <select v-model="searchType">
+                        <option value="name">按姓名</option>
+                        <option value="id_card">按身份证号</option>
+                        <option value="guardian_mobile">按监护人手机</option>
+                        <option value="archive_no">按档案编号</option>
+                    </select>
+                    <button class="btn btn-primary" @click="loadData(1)">搜索</button>
+                    <a href="/minor/add" class="btn btn-success" v-if="user.role!=='viewer'">+ 新增档案</a>
+                </div>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>头像</th>
+                            <th>姓名</th>
+                            <th>性别</th>
+                            <th>身份证号</th>
+                            <th>档案编号</th>
+                            <th>监护人</th>
+                            <th>监护人手机</th>
+                            <th>创建时间</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="item in list" :key="item.id">
+                            <td>
+                                <img v-if="item.photo_url" :src="item.photo_url" class="photo-thumb">
+                                <div v-else class="photo-thumb" style="display:flex;align-items:center;justify-content:center;color:#999;font-size:12px;">无</div>
+                            </td>
+                            <td>{{ '{{ item.name }}' }}</td>
+                            <td>{{ '{{ item.gender_name }}' }}</td>
+                            <td>{{ '{{ item.id_card }}' }}</td>
+                            <td>{{ '{{ item.archive_no }}' }}</td>
+                            <td>{{ '{{ item.guardian_name }}' }} ({{ '{{ item.guardian_relation }}' }})</td>
+                            <td>{{ '{{ item.guardian_mobile }}' }}</td>
+                            <td>{{ '{{ item.create_time }}' }}</td>
+                            <td>
+                                <a :href="'/minor/'+item.id" class="btn btn-primary btn-sm">查看</a>
+                                <a :href="'/minor/edit/'+item.id" class="btn btn-warning btn-sm" v-if="user.role!=='viewer'">编辑</a>
+                                <button class="btn btn-danger btn-sm" v-if="user.role==='super_admin'" @click="remove(item.id)">删除</button>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+                <div v-if="list.length===0" class="empty">暂无数据</div>
+                <div class="pagination" v-if="pages>1">
+                    <button :disabled="page<=1" @click="loadData(page-1)">上一页</button>
+                    <button v-for="p in pageRange" :key="p" :class="{active:p===page}" @click="loadData(p)">{{ '{{ p }}' }}</button>
+                    <button :disabled="page>=pages" @click="loadData(page+1)">下一页</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const { createApp } = Vue;
+createApp({
+    data() {
+        return {
+            user: JSON.parse(localStorage.getItem('user') || '{}'),
+            list: [], search: '', searchType: 'name',
+            page: 1, per_page: 15, total: 0, pages: 0
+        };
+    },
+    computed: {
+        pageRange() {
+            const arr = [];
+            for (let i = Math.max(1, this.page-2); i <= Math.min(this.pages, this.page+2); i++) arr.push(i);
+            return arr;
+        }
+    },
+    mounted() { this.loadData(1); },
+    methods: {
+        async loadData(p) {
+            this.page = p || 1;
+            try {
+                const res = await axiosInstance.get('/api/minors', {
+                    params: { page: this.page, per_page: this.per_page, search: this.search, search_type: this.searchType }
+                });
+                this.list = res.data.data.list;
+                this.total = res.data.data.total;
+                this.pages = res.data.data.pages;
+            } catch (e) { console.error(e); }
+        },
+        async remove(id) {
+            if (!confirm('确定要删除该档案吗？（软删除）')) return;
+            try {
+                await axiosInstance.delete('/api/minors/' + id);
+                this.loadData(this.page);
+            } catch (e) { alert(e.response?.data?.msg || '删除失败'); }
+        },
+        async logout() {
+            try { await axiosInstance.post('/api/auth/logout'); } catch(e) {}
+            localStorage.removeItem('access_token'); localStorage.removeItem('user');
+            window.location.href = '/login';
+        }
+    }
+}).mount('#app');
+</script>
+{% endblock %}

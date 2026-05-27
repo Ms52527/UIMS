@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}驾驶舱 - UIMS{% endblock %}
+{% block content %}
+<div class="layout">
+    <div class="sidebar">
+        <div class="logo">UIMS 信息管理</div>
+        <div class="menu">
+            <a href="/" class="active">驾驶舱</a>
+            <a href="/minors">档案管理</a>
+            <a href="/users" v-if="user.role==='super_admin'">用户管理</a>
+            <a href="/profile">个人中心</a>
+            <a href="/logs">操作日志</a>
+            <a href="javascript:void(0)" @click="logout">退出登录</a>
+        </div>
+    </div>
+    <div class="main">
+        <div class="header">
+            <span style="font-size:16px; font-weight:500;">驾驶舱</span>
+            <span>{{ '{{ user.username }}' }} ({{ '{{ user.role_name }}' }})</span>
+        </div>
+        <div class="content">
+            <div class="stat-cards">
+                <div class="stat-card">
+                    <div class="label">未成年人总数</div>
+                    <div class="value">{{ '{{ stats.total }}' }}</div>
+                </div>
+                <div class="stat-card green">
+                    <div class="label">今日新增</div>
+                    <div class="value">{{ '{{ stats.today_new }}' }}</div>
+                </div>
+                <div class="stat-card orange">
+                    <div class="label">本月新增</div>
+                    <div class="value">{{ '{{ stats.month_new }}' }}</div>
+                </div>
+                <div class="stat-card red">
+                    <div class="label">性别比例 (男/女)</div>
+                    <div class="value">{{ '{{ stats.gender.male }}' }} / {{ '{{ stats.gender.female }}' }}</div>
+                </div>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
+                <div class="card">
+                    <h3 style="margin-bottom:16px;">年龄段分布</h3>
+                    <canvas id="ageChart"></canvas>
+                </div>
+                <div class="card">
+                    <h3 style="margin-bottom:16px;">性别分布</h3>
+                    <canvas id="genderChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const { createApp } = Vue;
+createApp({
+    data() {
+        return {
+            user: JSON.parse(localStorage.getItem('user') || '{}'),
+            stats: { total: 0, today_new: 0, month_new: 0, gender: { male: 0, female: 0 }, age_groups: {} }
+        };
+    },
+    mounted() {
+        this.loadStats();
+    },
+    methods: {
+        async loadStats() {
+            try {
+                const res = await axiosInstance.get('/api/dashboard/statistics');
+                this.stats = res.data.data;
+                this.$nextTick(() => {
+                    this.renderCharts();
+                });
+            } catch (e) { console.error(e); }
+        },
+        renderCharts() {
+            // 年龄段饼图
+            new Chart(document.getElementById('ageChart'), {
+                type: 'doughnut',
+                data: {
+                    labels: ['0-6岁', '7-12岁', '13-18岁'],
+                    datasets: [{
+                        data: [this.stats.age_groups['0-6']||0, this.stats.age_groups['7-12']||0, this.stats.age_groups['13-18']||0],
+                        backgroundColor: ['#52c41a', '#1890ff', '#722ed1']
+                    }]
+                },
+                options: { responsive: true, plugins: { legend: { position: 'bottom' } } }
+            });
+            // 性别饼图
+            new Chart(document.getElementById('genderChart'), {
+                type: 'doughnut',
+                data: {
+                    labels: ['男', '女'],
+                    datasets: [{
+                        data: [this.stats.gender.male, this.stats.gender.female],
+                        backgroundColor: ['#1890ff', '#eb2f96']
+                    }]
+                },
+                options: { responsive: true, plugins: { legend: { position: 'bottom' } } }
+            });
+        },
+        async logout() {
+            try { await axiosInstance.post('/api/auth/logout'); } catch(e) {}
+            localStorage.removeItem('access_token');
+            localStorage.removeItem('refresh_token');
+            localStorage.removeItem('user');
+            window.location.href = '/login';
+        }
+    }
+}).mount('#app');
+</script>
+{% endblock %}
